@@ -121,14 +121,14 @@ const traffic=[];function makeCar(x,z,color=0x36536b){const g=new THREE.Group();
 for(let i=0;i<7;i++)makeCar(i%2?4.2:-4.2,-32+i*10,i%2?0x3b5268:0x365d69);
 const obstacles=[];function spawnObstacle(){const o=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(1.15,1.35,1.15),mat(0xffa94d,0x7d3b0b,.55));body.position.y=.7;o.add(body);const ring=new THREE.Mesh(new THREE.TorusGeometry(.95,.035,6,28),amberMat);ring.rotation.x=Math.PI/2;ring.position.y=.04;o.add(ring);o.position.set((Math.random()>.5?1:-1)*2.1,0,-(12+Math.random()*16));scene.add(o);obstacles.push(o);log('已生成障碍物','动态目标进入本车车道','alert');}
 function log(title,detail,type=''){const d=document.createElement('div');d.className='logline '+type;const t=new Date();d.innerHTML='<time>'+String(t.getMinutes()).padStart(2,'0')+':'+String(t.getSeconds()).padStart(2,'0')+'</time><span><b>'+title+'</b><br>'+detail+'</span>';$('log').prepend(d);while($('log').children.length>6)$('log').lastElementChild.remove()}
-const flags={lidar:true,boxes:true,path:true,lanes:true,sensor:true};let mode='auto',running=true,elapsed=0,simSpeed=1,battery=94,steer=0,velocity=10,obstacleAlert=false,focus=true,scenario='urban',frameCount=0,fpsTime=0,collisionCount=0,collisionLatched=false;
+const flags={lidar:true,boxes:true,path:true,lanes:true,sensor:true};let mode='auto',running=true,elapsed=0,simSpeed=1,battery=94,steer=0,velocity=10,obstacleAlert=false,focus=true,scenario='urban',frameCount=0,fpsTime=0,collisionCount=0,collisionLatched=false,routeCompleteLogged=false;
 function toast(msg){const el=$('toast');el.textContent=msg;el.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>el.classList.remove('show'),1800)}
 function setMode(m){mode=m;document.querySelectorAll('.mode').forEach(b=>b.classList.toggle('active',b.dataset.mode===m));toast(({auto:'已启用自动驾驶',avoid:'已启用智能避障',manual:'已启用手动驾驶'})[m]);log('驾驶模式已切换',m.toUpperCase()+' 控制已激活','safe')}
 document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>setMode(b.dataset.mode)));
 document.querySelectorAll('.switch').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.layer;flags[k]=!flags[k];b.classList.toggle('on',flags[k]);({lidar:lidar,boxes:trafficGroup,path:pathGroup,lanes:laneGroup,sensor:sensorRing})[k].visible=flags[k];}));
 const trafficGroup=new THREE.Group();scene.add(trafficGroup);traffic.forEach(v=>{const g=new THREE.Group();const outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2,1.4,3.6)),new THREE.LineBasicMaterial({color:0x57e8a9,transparent:true,opacity:.7}));outline.position.copy(v.mesh.position);outline.position.y=.8;trafficGroup.add(outline)});
 $('startBtn').onclick=()=>{running=!running;$('startBtn').textContent=running?'Ⅱ 暂停':'▶ 继续';$('sceneState').textContent=running?'● 仿真运行中':'Ⅱ 仿真已暂停';$('sceneState').style.color=running?'#5df2b0':'#ffbd62';toast(running?'仿真已继续':'仿真已暂停');log(running?'仿真已继续':'仿真已暂停','已接收操作指令','safe')};
-$('resetBtn').onclick=()=>{elapsed=0;planClock=0;plannedPath=[];collisionCount=0;collisionLatched=false;$('collisionCount').textContent='0';$('ttc').textContent='—';$('routeProgress').textContent='0%';plannerLine.geometry.dispose();plannerLine.geometry=new THREE.BufferGeometry();ego.position.set(0,0,0);ego.rotation.y=0;yaw=0;steeringAngle=0;longitudinalAccel=0;manualInput=0;velocity=10;obstacles.forEach(o=>scene.remove(o));obstacles.length=0;running=true;$('startBtn').textContent='Ⅱ 暂停';$('sceneState').textContent='● 仿真运行中';$('sceneState').style.color='#5df2b0';toast('仿真已重置');log('仿真已重置','场景状态已恢复','safe')};
+$('resetBtn').onclick=()=>{elapsed=0;planClock=0;plannedPath=[];collisionCount=0;collisionLatched=false;routeCompleteLogged=false;battery=94;obstacleAlert=false;$('collisionCount').textContent='0';$('ttc').textContent='—';$('routeProgress').textContent='0%';plannerLine.geometry.dispose();plannerLine.geometry=new THREE.BufferGeometry();ego.position.set(0,0,0);ego.rotation.y=0;yaw=0;steeringAngle=0;longitudinalAccel=0;manualInput=0;velocity=10;obstacles.forEach(o=>scene.remove(o));obstacles.length=0;running=true;$('startBtn').textContent='Ⅱ 暂停';$('sceneState').textContent='● 仿真运行中';$('sceneState').style.color='#5df2b0';toast('仿真已重置');log('仿真已重置','场景状态已恢复','safe')};
 $('spawnBtn').onclick=spawnObstacle;$('simSpeed').oninput=e=>{simSpeed=+e.target.value;$('speedLabel').textContent=simSpeed.toFixed(1)+'×'};
 $('density').oninput=e=>{const n=+e.target.value;traffic.forEach((v,i)=>v.mesh.visible=i<n);trafficGroup.children.forEach((v,i)=>v.visible=i<n);toast('交通密度: '+n+' vehicles')};
 function applyScenario(){
@@ -246,7 +246,9 @@ let last=performance.now();function animate(now){
   let targetSteer=Math.atan2(2*vehicleModel.wheelbase*Math.sin(headingError),Math.max(lookAhead,1));
   if(mode==='manual')targetSteer=manualInput*vehicleModel.maxSteer;
   steeringAngle=THREE.MathUtils.clamp(targetSteer,-vehicleModel.maxSteer,vehicleModel.maxSteer);
-  const targetSpeed=mode==='manual'?8:(danger?0:warning?5.5:scenario==='highway'?22:11.5);
+  const routeFinished=ego.position.z<-49;
+  if(routeFinished&&!routeCompleteLogged){log('路线任务完成','车辆到达规划路线终点，进入停车状态','safe');routeCompleteLogged=true}
+  const targetSpeed=routeFinished?0:mode==='manual'?8:(danger?0:warning?5.5:scenario==='highway'?22:11.5);
   const accelCmd=THREE.MathUtils.clamp((targetSpeed-velocity)*1.25,-vehicleModel.maxBrake,vehicleModel.maxAccel);
   longitudinalAccel=THREE.MathUtils.damp(longitudinalAccel,accelCmd,3.5,dt);
   velocity=Math.max(0,velocity+longitudinalAccel*dt);
@@ -255,6 +257,7 @@ let last=performance.now();function animate(now){
   ego.position.z-=Math.cos(yaw)*velocity*dt;
   ego.rotation.y=yaw;
   traffic.forEach(v=>{v.mesh.position.z=v.z+Math.sin(elapsed*v.speed+v.phase)*2.1;v.mesh.position.x=v.x+Math.sin(elapsed*.3+v.phase)*.25});
+  if(scenario==='rain'){rainGroup.position.copy(ego.position);const pos=rainGeometry.attributes.position.array;for(let i=0;i<pos.length;i+=3){pos[i+1]-=dt*22;if(pos[i+1]<.2){pos[i+1]=20+Math.random()*8;pos[i]=(Math.random()-.5)*42;pos[i+2]=(Math.random()-.5)*56}}rainGeometry.attributes.position.needsUpdate=true;}
   for(let i=obstacles.length-1;i>=0;i--){const o=obstacles[i];if(o.position.z>14){scene.remove(o);obstacles.splice(i,1)}}
   battery=Math.max(5,battery-dt*.003);
   $('speed').textContent=Math.round(velocity*3.6);
@@ -269,7 +272,7 @@ let last=performance.now();function animate(now){
   if(hazard.distance>3.2)collisionLatched=false;
   $('collisionCount').textContent=String(collisionCount);
   $('collisionCount').style.color=collisionCount?'#ff6279':'#5df2b0';
-  $('routeProgress').textContent=Math.round(THREE.MathUtils.clamp((-ego.position.z/52)*100,0,100))+'%';
+  $('routeProgress').textContent=Math.round(THREE.MathUtils.clamp((-ego.position.z/49)*100,0,100))+'%';
   $('objects').textContent=String(traffic.filter(v=>v.mesh.visible).length+obstacles.length).padStart(2,'0')+' 个目标已跟踪';
   $('risk').textContent=danger?'高 · '+Math.round(Math.max(55,100-hazard.distance*4))+'%':warning?'中 · 34%':'低 · 08%';
   $('risk').className=danger?'red':warning?'amber':'green';
