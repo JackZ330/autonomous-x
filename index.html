@@ -165,12 +165,18 @@ function getCurveTarget(x,z,lookAhead){
   for(let i=1;i<=120;i++){const nt=Math.min(1,start+i/120),p=curve.getPoint(nt);walk+=p.distanceTo(prev);prev=p;if(walk>=lookAhead){t=nt;break}}
   return curve.getPoint(t);
 }
+function routeDistanceToObject(x,z){
+  if(plannedPath.length<2)return 0;
+  let nearest=Infinity;
+  for(const p of plannedPath){const d=Math.hypot(p.x-x,p.z-z);if(d<nearest)nearest=d}
+  return nearest;
+}
 function detectHazard(){
   let nearest=99,selected=null;
   for(const o of obstacles){const dx=o.position.x-ego.position.x,dz=ego.position.z-o.position.z;
-    if(dz>-3&&dz<22&&Math.abs(dx)<4.2){const d=Math.hypot(dx,dz);if(d<nearest){nearest=d;selected=o}}}
+    if(dz>-3&&dz<22&&Math.abs(dx)<4.2&&routeDistanceToObject(o.position.x,o.position.z)<2.1){const d=Math.hypot(dx,dz);if(d<nearest){nearest=d;selected=o}}}
   for(const v of traffic){if(!v.mesh.visible)continue;const dx=v.mesh.position.x-ego.position.x,dz=ego.position.z-v.mesh.position.z;
-    if(dz>-2&&dz<20&&Math.abs(dx)<3.2){const d=Math.hypot(dx,dz);if(d<nearest){nearest=d;selected=v.mesh}}}
+    if(dz>-2&&dz<20&&Math.abs(dx)<3.2&&routeDistanceToObject(v.mesh.position.x,v.mesh.position.z)<2.1){const d=Math.hypot(dx,dz);if(d<nearest){nearest=d;selected=v.mesh}}}
   return {distance:nearest,object:selected};
 }
 const gridSpec={minX:-8,minZ:-55,cell:1,cols:17,rows:78};
