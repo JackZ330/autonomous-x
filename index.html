@@ -83,11 +83,12 @@ const $=id=>document.getElementById(id);
 let randomState=2049;
 function rand(){randomState=(Math.imul(1664525,randomState)+1013904223)>>>0;return randomState/4294967296}
 const canvas=$('sim'), scene=new THREE.Scene();scene.background=new THREE.Color(0x07111c);scene.fog=new THREE.FogExp2(0x07111c,.012);
-const camera=new THREE.PerspectiveCamera(48,1,.1,450);camera.position.set(22,25,29);
-const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=false;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;
+const camera=new THREE.PerspectiveCamera(48,1,.1,450);camera.position.set(18,36,30);
+const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));renderer.shadowMap.enabled=false;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;
 const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.dampingFactor=.06;controls.maxPolarAngle=Math.PI*.47;controls.minDistance=9;controls.maxDistance=75;controls.target.set(0,0,0);
 scene.add(new THREE.HemisphereLight(0x8bdcff,0x101a28,2));const key=new THREE.DirectionalLight(0x9ddfff,2.1);key.position.set(-12,25,10);scene.add(key);
 const mat=(c,em=0x000000,int=0)=>new THREE.MeshStandardMaterial({color:c,metalness:.28,roughness:.58,emissive:em,emissiveIntensity:int});
+const roofMat=mat(0x2e6074,0x16465c,.7),windowMat=mat(0x27627a,0x1c9bc0,.7);
 const asphalt=mat(0x111d29),concrete=mat(0x1b2b39),buildingMats=[0x152b3c,0x1a3448,0x1a2838,0x203a4d].map(c=>mat(c)),laneMat=new THREE.MeshBasicMaterial({color:0x6ba8bd,transparent:true,opacity:.6}),cyanMat=new THREE.MeshBasicMaterial({color:0x39dfff}),greenMat=new THREE.MeshBasicMaterial({color:0x56f0ad}),amberMat=new THREE.MeshBasicMaterial({color:0xffbb5c}),redMat=new THREE.MeshBasicMaterial({color:0xff5b74});
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(180,180),mat(0x091522));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;scene.add(ground);
 const road=new THREE.Mesh(new THREE.PlaneGeometry(17,100),asphalt);road.rotation.x=-Math.PI/2;road.position.y=0;scene.add(road);
@@ -99,7 +100,7 @@ for(let x of [-5.7,-1.9,1.9,5.7])for(let z=-47;z<50;z+=5){const m=new THREE.Mesh
 for(let z of [-5.2,5.2])for(let x=-47;x<50;x+=5){const m=new THREE.Mesh(new THREE.PlaneGeometry(2.3,.07),laneMat);m.rotation.x=-Math.PI/2;m.position.set(x,.026,z);laneGroup.add(m)}
 // city blocks with low-poly towers and luminous windows
 const city=new THREE.Group();scene.add(city);
-for(let ix=-3;ix<=3;ix++)for(let iz=-4;iz<=4;iz++){if(Math.abs(ix)<=1&&Math.abs(iz)<=1)continue;const x=ix*13+(Math.sin(ix*4+iz)*1.2),z=iz*13+(Math.cos(iz*3+ix)*1.2),w=5+Math.abs(Math.sin(ix*8+iz))*4,d=5+Math.abs(Math.cos(iz*7-ix))*3,h=5+Math.abs(Math.sin(ix*3+iz*5))*17;const b=box(city,x,h/2,z,w,h,d,buildingMats[Math.abs(ix+iz)%4]);b.userData.baseY=h/2;const roof=box(city,x,h+.08,z,w*.65,.12,d*.65,mat(0x2e6074,0x16465c,.7));for(let side=-1;side<=1;side+=2){for(let wy=1.4;wy<h-1;wy+=2.1){const win=box(city,x+side*(w/2+.015),wy,z,w*.035,.65,d*.55,mat(0x27627a,0x1c9bc0,.7));}}}
+for(let ix=-3;ix<=3;ix++)for(let iz=-4;iz<=4;iz++){if(Math.abs(ix)<=1&&Math.abs(iz)<=1)continue;const x=ix*13+(Math.sin(ix*4+iz)*1.2),z=iz*13+(Math.cos(iz*3+ix)*1.2),w=5+Math.abs(Math.sin(ix*8+iz))*4,d=5+Math.abs(Math.cos(iz*7-ix))*3,h=5+Math.abs(Math.sin(ix*3+iz*5))*17;const b=box(city,x,h/2,z,w,h,d,buildingMats[Math.abs(ix+iz)%4]);b.userData.baseY=h/2;const roof=box(city,x,h+.08,z,w*.65,.12,d*.65,roofMat);for(let side of [-1,1]){box(city,x+side*(w/2+.015),h*.52,z,w*.035,h*.72,d*.55,windowMat);}}
 const crosswalk=new THREE.Group();scene.add(crosswalk);for(let i=0;i<8;i++){let m=new THREE.Mesh(new THREE.PlaneGeometry(1.25,5),new THREE.MeshBasicMaterial({color:0x9bbac8,transparent:true,opacity:.35}));m.rotation.x=-Math.PI/2;m.position.set(-5+i*1.45,.035,-9);crosswalk.add(m)}
 const highwayGroup=new THREE.Group();scene.add(highwayGroup);
 for(const side of [-1,1])for(let z=-48;z<=24;z+=8){box(highwayGroup,side*13,.48,z,.32,.9,7,mat(0x31566a,0x123e50,.25));box(highwayGroup,side*13,.98,z,.42,.08,7,mat(0x5aa6bd,0x1c6078,.45))}
@@ -153,7 +154,7 @@ function applyScenario(){
   key.intensity=night?1.05:rain?1.35:2.1;
 }
 $('scenario').onchange=e=>{scenario=e.target.value;applyScenario();toast(({urban:'城市路口场景已载入',highway:'高速巡航场景已载入',night:'夜间低能见度场景已载入',rain:'湿滑路面与降雨场景已载入'})[scenario]);log('场景已载入',e.target.options[e.target.selectedIndex].text,'safe')};
-$('cameraBtn').onclick=()=>{camera.position.set(22,25,29);controls.target.set(0,0,0);focus=false;toast('已恢复环绕视角')};$('focusBtn').onclick=()=>{focus=true;toast('摄像机正在跟随本车')};
+$('cameraBtn').onclick=()=>{camera.position.set(18,36,30);controls.target.set(0,0,0);focus=false;toast('已恢复环绕视角')};$('focusBtn').onclick=()=>{focus=true;toast('摄像机正在跟随本车')};
 $('menuBtn').onclick=()=>$('leftPanel').classList.toggle('open');$('dataBtn').onclick=()=>$('rightPanel').classList.toggle('open');
 const chart=$('chart'),ctx=chart.getContext('2d'),history=Array(70).fill(36);
 function drawChart(){const w=chart.width,h=chart.height;ctx.clearRect(0,0,w,h);ctx.strokeStyle='rgba(95,155,184,.16)';ctx.lineWidth=1;for(let y=25;y<h;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}const grad=ctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,'rgba(64,211,255,.32)');grad.addColorStop(1,'rgba(64,211,255,0)');ctx.beginPath();history.forEach((v,i)=>{const x=i/(history.length-1)*w,y=h-12-v/80*(h-25);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.fillStyle=grad;ctx.fill();ctx.beginPath();history.forEach((v,i)=>{const x=i/(history.length-1)*w,y=h-12-v/80*(h-25);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.strokeStyle='#52e5ff';ctx.lineWidth=2;ctx.stroke()}
@@ -302,7 +303,7 @@ let last=performance.now();function animate(now){
   if(danger&&!obstacleAlert){log('触发安全制动','目标距离过近，车辆模型执行减速','alert');obstacleAlert=true}
   else if(warning&&!obstacleAlert){log('检测到前方目标','路径跟踪器正在调整目标轨迹','alert');obstacleAlert=true}
   else if(!warning)obstacleAlert=false;
-  if(focus){controls.target.lerp(new THREE.Vector3(ego.position.x,0,ego.position.z),.035);camera.position.lerp(new THREE.Vector3(ego.position.x+22,25,ego.position.z+29),.025)}
+  if(focus){controls.target.lerp(new THREE.Vector3(ego.position.x,0,ego.position.z),.035);camera.position.lerp(new THREE.Vector3(ego.position.x+18,36,ego.position.z+30),.025)}
  }
  controls.update();renderer.render(scene,camera)
 }
