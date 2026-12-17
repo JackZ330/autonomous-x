@@ -18,7 +18,7 @@
 <div class="app">
 <header class="topbar">
  <div class="brand"><div class="brandmark">AX</div><div><div class="brandname">AUTONOMOUS <span>X</span></div><div class="subbrand">智能驾驶仿真与决策平台</div></div></div>
- <div class="top-right"><div class="live"><i class="dot"></i> 系统运行中</div><div class="topstat hide-mid">版本 <b>0.3.0 / 研究演示版</b></div><div class="topstat">仿真编号 <b>AX-2049</b></div></div>
+ <div class="top-right"><div class="live"><i class="dot"></i> 系统运行中</div><div class="topstat hide-mid">版本 <b>0.6.1 / 道路净空修复版</b></div><div class="topstat">仿真编号 <b>AX-2049</b></div></div>
 </header>
 <main class="main">
 <aside class="left" id="leftPanel">
@@ -120,6 +120,8 @@ for(let ix=-3;ix<=3;ix++)for(let iz=-4;iz<=4;iz++){
  if(Math.abs(ix)<=1&&Math.abs(iz)<=1)continue;
  const spacing=18;
  const x=ix*spacing+(Math.sin(ix*4+iz)*.65),z=iz*spacing+(Math.cos(iz*3+ix)*.65);
+ // 静态道路净空约束：主路宽17m、横向交叉路宽15m，建筑必须完全退让道路及安全缓冲区。
+ if(Math.abs(x)<11.5 || Math.abs(z)<10.5) continue;
  const w=5+Math.abs(Math.sin(ix*8+iz))*4,d=5+Math.abs(Math.cos(iz*7-ix))*3,h=5+Math.abs(Math.sin(ix*3+iz*5))*17;
  const b=box(city,x,h/2,z,w,h,d,buildingMats[Math.abs(ix+iz)%4]);b.userData.baseY=h/2;
  box(city,x,h+.08,z,w*.65,.12,d*.65,roofMat);
@@ -140,7 +142,8 @@ box(ego,0,.62,0,2.05,.72,4.25,mat(0x123d58,0x087eb0,.6));
 box(ego,0,1.18,-.2,1.65,.65,2.05,mat(0x1b5a78,0x0a6e9a,.45));
 box(ego,0,1.22,.92,1.5,.48,.8,mat(0x183044));
 for(const x of [-1.04,1.04])for(const z of [-1.35,1.35]){const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.22,16),mat(0x070c12));wheel.rotation.z=Math.PI/2;wheel.position.set(x,.42,z);ego.add(wheel)}
-for(const x of [-.72,.72]){const lamp=box(ego,x,.72,2.14,.36,.18,.08,mat(0x8beaff,0x48dfff,2.5));}
+// 本车沿世界坐标 -Z 方向行驶，前灯放在车头（-Z），确保模型朝向与运动方向一致。
+for(const x of [-.72,.72]){const lamp=box(ego,x,.72,-2.14,.36,.18,.08,mat(0x8beaff,0x48dfff,2.5));}
 const sensorRing=new THREE.Mesh(new THREE.TorusGeometry(5.5,.025,6,80),new THREE.MeshBasicMaterial({color:0x31cfff,transparent:true,opacity:.55}));sensorRing.rotation.x=Math.PI/2;sensorRing.position.y=.05;ego.add(sensorRing);
 const lidar=new THREE.Points(new THREE.BufferGeometry(),new THREE.PointsMaterial({color:0x50e5ff,size:.09,transparent:true,opacity:.85}));ego.add(lidar);const lidarPos=[];for(let i=0;i<360;i++){const a=i*Math.PI/180;for(let r=4.5;r<17;r+=2.4)lidarPos.push(Math.cos(a)*r,.18+Math.sin(i*3)*.08,Math.sin(a)*r)}lidar.geometry.setAttribute('position',new THREE.Float32BufferAttribute(lidarPos,3));
 // path ribbon
