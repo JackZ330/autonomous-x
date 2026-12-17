@@ -83,9 +83,9 @@ const $=id=>document.getElementById(id);
 let randomState=2049;
 function rand(){randomState=(Math.imul(1664525,randomState)+1013904223)>>>0;return randomState/4294967296}
 const canvas=$('sim'), scene=new THREE.Scene();scene.background=new THREE.Color(0x07111c);scene.fog=new THREE.FogExp2(0x07111c,.012);
-const camera=new THREE.PerspectiveCamera(48,1,.1,450);camera.position.set(0,48,28);
+const camera=new THREE.PerspectiveCamera(48,1,.1,450);camera.position.set(0,58,12);
 const renderer=new THREE.WebGLRenderer({canvas,antialias:false,alpha:false,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.1));renderer.shadowMap.enabled=false;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.2;
-const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.dampingFactor=.06;controls.maxPolarAngle=Math.PI*.47;controls.minDistance=9;controls.maxDistance=75;controls.target.set(0,0,-6);
+const controls=new OrbitControls(camera,canvas);controls.enableDamping=true;controls.dampingFactor=.06;controls.maxPolarAngle=Math.PI*.47;controls.minDistance=9;controls.maxDistance=75;controls.target.set(0,0,0);
 scene.add(new THREE.HemisphereLight(0x8bdcff,0x101a28,2));const key=new THREE.DirectionalLight(0x9ddfff,2.1);key.position.set(-12,25,10);scene.add(key);
 const mat=(c,em=0x000000,int=0)=>new THREE.MeshStandardMaterial({color:c,metalness:.28,roughness:.58,emissive:em,emissiveIntensity:int});
 const roofMat=mat(0x2e6074,0x16465c,.7),windowMat=mat(0x27627a,0x1c9bc0,.7);
@@ -154,7 +154,7 @@ function applyScenario(){
   key.intensity=night?1.05:rain?1.35:2.1;
 }
 $('scenario').onchange=e=>{scenario=e.target.value;applyScenario();toast(({urban:'城市路口场景已载入',highway:'高速巡航场景已载入',night:'夜间低能见度场景已载入',rain:'湿滑路面与降雨场景已载入'})[scenario]);log('场景已载入',e.target.options[e.target.selectedIndex].text,'safe')};
-$('cameraBtn').onclick=()=>{camera.position.set(0,48,28);controls.target.set(0,0,-6);focus=false;toast('已恢复环绕视角')};$('focusBtn').onclick=()=>{focus=true;toast('摄像机正在跟随本车')};
+$('cameraBtn').onclick=()=>{camera.position.set(0,58,12);controls.target.set(0,0,0);focus=false;toast('已恢复环绕视角')};$('focusBtn').onclick=()=>{focus=true;toast('摄像机正在跟随本车')};
 $('menuBtn').onclick=()=>$('leftPanel').classList.toggle('open');$('dataBtn').onclick=()=>$('rightPanel').classList.toggle('open');
 const chart=$('chart'),ctx=chart.getContext('2d'),history=Array(70).fill(36);
 function drawChart(){const w=chart.width,h=chart.height;ctx.clearRect(0,0,w,h);ctx.strokeStyle='rgba(95,155,184,.16)';ctx.lineWidth=1;for(let y=25;y<h;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}const grad=ctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,'rgba(64,211,255,.32)');grad.addColorStop(1,'rgba(64,211,255,0)');ctx.beginPath();history.forEach((v,i)=>{const x=i/(history.length-1)*w,y=h-12-v/80*(h-25);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.fillStyle=grad;ctx.fill();ctx.beginPath();history.forEach((v,i)=>{const x=i/(history.length-1)*w,y=h-12-v/80*(h-25);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.strokeStyle='#52e5ff';ctx.lineWidth=2;ctx.stroke()}
@@ -303,7 +303,7 @@ let last=performance.now();function animate(now){
   if(danger&&!obstacleAlert){log('触发安全制动','目标距离过近，车辆模型执行减速','alert');obstacleAlert=true}
   else if(warning&&!obstacleAlert){log('检测到前方目标','路径跟踪器正在调整目标轨迹','alert');obstacleAlert=true}
   else if(!warning)obstacleAlert=false;
-  if(focus){controls.target.lerp(new THREE.Vector3(ego.position.x,0,ego.position.z),.035);camera.position.lerp(new THREE.Vector3(ego.position.x,48,ego.position.z+28),.025)}
+  if(focus){controls.target.lerp(new THREE.Vector3(ego.position.x,0,ego.position.z),.035);camera.position.lerp(new THREE.Vector3(ego.position.x,58,ego.position.z+12),.025)}
  }
  controls.update();renderer.render(scene,camera)
 }
