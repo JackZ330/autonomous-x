@@ -196,7 +196,6 @@ let last=performance.now();function animate(now){
  }
  controls.update();renderer.render(scene,camera)
 }
-controls.update();renderer.render(scene,camera)}
 function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(canvas);resize();drawChart();requestAnimationFrame(animate);
 window.addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='ArrowRight'||e.key==='d')manualInput=0});\nwindow.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();$('startBtn').click()}if(mode==='manual'){if(e.key==='ArrowLeft'||e.key==='a')manualInput=-1;if(e.key==='ArrowRight'||e.key==='d')manualInput=1}});
 </script>
