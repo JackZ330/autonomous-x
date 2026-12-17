@@ -115,7 +115,16 @@ for(let x of [-5.7,-1.9,1.9,5.7])for(let z=-47;z<50;z+=5){const m=new THREE.Mesh
 for(let z of [-5.2,5.2])for(let x=-47;x<50;x+=5){const m=new THREE.Mesh(new THREE.PlaneGeometry(2.3,.07),laneMat);m.rotation.x=-Math.PI/2;m.position.set(x,.026,z);laneGroup.add(m)}
 // city blocks with low-poly towers and luminous windows
 const city=new THREE.Group();scene.add(city);
-for(let ix=-3;ix<=3;ix++)for(let iz=-4;iz<=4;iz++){if(Math.abs(ix)<=1&&Math.abs(iz)<=1)continue;const x=ix*13+(Math.sin(ix*4+iz)*1.2),z=iz*13+(Math.cos(iz*3+ix)*1.2),w=5+Math.abs(Math.sin(ix*8+iz))*4,d=5+Math.abs(Math.cos(iz*7-ix))*3,h=5+Math.abs(Math.sin(ix*3+iz*5))*17;const b=box(city,x,h/2,z,w,h,d,buildingMats[Math.abs(ix+iz)%4]);b.userData.baseY=h/2;const roof=box(city,x,h+.08,z,w*.65,.12,d*.65,roofMat);for(let side of [-1,1]){box(city,x+side*(w/2+.015),h*.52,z,w*.035,h*.72,d*.55,windowMat);}}
+// 建筑退让：与主干道和横向交叉道路保持足够净距，避免建筑侵入车道。
+for(let ix=-3;ix<=3;ix++)for(let iz=-4;iz<=4;iz++){
+ if(Math.abs(ix)<=1&&Math.abs(iz)<=1)continue;
+ const spacing=18;
+ const x=ix*spacing+(Math.sin(ix*4+iz)*.65),z=iz*spacing+(Math.cos(iz*3+ix)*.65);
+ const w=5+Math.abs(Math.sin(ix*8+iz))*4,d=5+Math.abs(Math.cos(iz*7-ix))*3,h=5+Math.abs(Math.sin(ix*3+iz*5))*17;
+ const b=box(city,x,h/2,z,w,h,d,buildingMats[Math.abs(ix+iz)%4]);b.userData.baseY=h/2;
+ box(city,x,h+.08,z,w*.65,.12,d*.65,roofMat);
+ for(let side of [-1,1])box(city,x+side*(w/2+.015),h*.52,z,w*.035,h*.72,d*.55,windowMat);
+}
 const crosswalk=new THREE.Group();scene.add(crosswalk);for(let i=0;i<8;i++){let m=new THREE.Mesh(new THREE.PlaneGeometry(1.25,5),new THREE.MeshBasicMaterial({color:0x9bbac8,transparent:true,opacity:.35}));m.rotation.x=-Math.PI/2;m.position.set(-5+i*1.45,.035,-9);crosswalk.add(m)}
 const highwayGroup=new THREE.Group();scene.add(highwayGroup);
 for(const side of [-1,1])for(let z=-48;z<=24;z+=8){box(highwayGroup,side*13,.48,z,.32,.9,7,mat(0x31566a,0x123e50,.25));box(highwayGroup,side*13,.98,z,.42,.08,7,mat(0x5aa6bd,0x1c6078,.45))}
