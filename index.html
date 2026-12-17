@@ -96,6 +96,14 @@ for(let z of [-5.2,5.2])for(let x=-47;x<50;x+=5){const m=new THREE.Mesh(new THRE
 const city=new THREE.Group();scene.add(city);
 for(let ix=-3;ix<=3;ix++)for(let iz=-4;iz<=4;iz++){if(Math.abs(ix)<=1&&Math.abs(iz)<=1)continue;const x=ix*13+(Math.sin(ix*4+iz)*1.2),z=iz*13+(Math.cos(iz*3+ix)*1.2),w=5+Math.abs(Math.sin(ix*8+iz))*4,d=5+Math.abs(Math.cos(iz*7-ix))*3,h=5+Math.abs(Math.sin(ix*3+iz*5))*17;const b=box(city,x,h/2,z,w,h,d,buildingMats[Math.abs(ix+iz)%4]);b.userData.baseY=h/2;const roof=box(city,x,h+.08,z,w*.65,.12,d*.65,mat(0x2e6074,0x16465c,.7));for(let side=-1;side<=1;side+=2){for(let wy=1.4;wy<h-1;wy+=2.1){const win=box(city,x+side*(w/2+.015),wy,z,w*.035,.65,d*.55,mat(0x27627a,0x1c9bc0,.7));}}}
 const crosswalk=new THREE.Group();scene.add(crosswalk);for(let i=0;i<8;i++){let m=new THREE.Mesh(new THREE.PlaneGeometry(1.25,5),new THREE.MeshBasicMaterial({color:0x9bbac8,transparent:true,opacity:.35}));m.rotation.x=-Math.PI/2;m.position.set(-5+i*1.45,.035,-9);crosswalk.add(m)}
+const highwayGroup=new THREE.Group();scene.add(highwayGroup);
+for(const side of [-1,1])for(let z=-48;z<=24;z+=8){box(highwayGroup,side*13,.48,z,.32,.9,7,mat(0x31566a,0x123e50,.25));box(highwayGroup,side*13,.98,z,.42,.08,7,mat(0x5aa6bd,0x1c6078,.45))}
+for(let z of [-34,-4,26]){box(highwayGroup,0,5.5,z,26,.18,.28,mat(0x42677a,0x1d5064,.4));for(let x of [-12,12])box(highwayGroup,x,2.8,z,.18,5.4,.18)}
+highwayGroup.visible=false;
+const rainPositions=new Float32Array(720);
+for(let i=0;i<240;i++){rainPositions[i*3]=(Math.random()-.5)*42;rainPositions[i*3+1]=Math.random()*24+2;rainPositions[i*3+2]=(Math.random()-.5)*56}
+const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
+const rainGroup=new THREE.Points(rainGeometry,new THREE.PointsMaterial({color:0x9edfff,size:.075,transparent:true,opacity:.48}));rainGroup.visible=false;scene.add(rainGroup);
 // ego vehicle
 const ego=new THREE.Group();scene.add(ego);
 box(ego,0,.62,0,2.05,.72,4.25,mat(0x123d58,0x087eb0,.6));
