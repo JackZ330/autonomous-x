@@ -120,7 +120,7 @@ document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>set
 document.querySelectorAll('.switch').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.layer;flags[k]=!flags[k];b.classList.toggle('on',flags[k]);({lidar:lidar,boxes:trafficGroup,path:pathGroup,lanes:laneGroup,sensor:sensorRing})[k].visible=flags[k];}));
 const trafficGroup=new THREE.Group();scene.add(trafficGroup);traffic.forEach(v=>{const g=new THREE.Group();const outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2,1.4,3.6)),new THREE.LineBasicMaterial({color:0x57e8a9,transparent:true,opacity:.7}));outline.position.copy(v.mesh.position);outline.position.y=.8;trafficGroup.add(outline)});
 $('startBtn').onclick=()=>{running=!running;$('startBtn').textContent=running?'Ⅱ 暂停':'▶ 继续';toast(running?'仿真已继续':'仿真已暂停');log(running?'仿真已继续':'仿真已暂停','已接收操作指令','safe')};
-$('resetBtn').onclick=()=>{elapsed=0;ego.position.set(0,0,0);ego.rotation.y=0;velocity=10;obstacles.forEach(o=>scene.remove(o));obstacles.length=0;running=true;$('startBtn').textContent='Ⅱ 暂停';toast('仿真已重置');log('仿真已重置','场景状态已恢复','safe')};
+$('resetBtn').onclick=()=>{elapsed=0;ego.position.set(0,0,0);ego.rotation.y=0;yaw=0;steeringAngle=0;longitudinalAccel=0;manualInput=0;velocity=10;obstacles.forEach(o=>scene.remove(o));obstacles.length=0;running=true;$('startBtn').textContent='Ⅱ 暂停';toast('仿真已重置');log('仿真已重置','场景状态已恢复','safe')};
 $('spawnBtn').onclick=spawnObstacle;$('simSpeed').oninput=e=>{simSpeed=+e.target.value;$('speedLabel').textContent=simSpeed.toFixed(1)+'×'};
 $('density').oninput=e=>{const n=+e.target.value;traffic.forEach((v,i)=>v.mesh.visible=i<n);trafficGroup.children.forEach((v,i)=>v.visible=i<n);toast('交通密度: '+n+' vehicles')};
 $('scenario').onchange=e=>{scenario=e.target.value;scene.fog.density=scenario==='night'?.019:scenario==='rain'?.024:.012;scene.background=new THREE.Color(scenario==='night'?0x030812:scenario==='rain'?0x09121b:0x07111c);key.intensity=scenario==='night'?1.05:scenario==='rain'?1.35:2.1;toast(({urban:'城市十字路口 loaded',highway:'高速公路巡航 loaded',night:'夜间低能见度 loaded',rain:'湿滑路面场景已载入'})[scenario]);log('场景已载入',e.target.options[e.target.selectedIndex].text,'safe')};
@@ -128,9 +128,77 @@ $('cameraBtn').onclick=()=>{camera.position.set(22,25,29);controls.target.set(0,
 $('menuBtn').onclick=()=>$('leftPanel').classList.toggle('open');$('dataBtn').onclick=()=>$('rightPanel').classList.toggle('open');
 const chart=$('chart'),ctx=chart.getContext('2d'),history=Array(70).fill(36);
 function drawChart(){const w=chart.width,h=chart.height;ctx.clearRect(0,0,w,h);ctx.strokeStyle='rgba(95,155,184,.16)';ctx.lineWidth=1;for(let y=25;y<h;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(w,y);ctx.stroke()}const grad=ctx.createLinearGradient(0,0,0,h);grad.addColorStop(0,'rgba(64,211,255,.32)');grad.addColorStop(1,'rgba(64,211,255,0)');ctx.beginPath();history.forEach((v,i)=>{const x=i/(history.length-1)*w,y=h-12-v/80*(h-25);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.lineTo(w,h);ctx.lineTo(0,h);ctx.closePath();ctx.fillStyle=grad;ctx.fill();ctx.beginPath();history.forEach((v,i)=>{const x=i/(history.length-1)*w,y=h-12-v/80*(h-25);i?ctx.lineTo(x,y):ctx.moveTo(x,y)});ctx.strokeStyle='#52e5ff';ctx.lineWidth=2;ctx.stroke()}
-let last=performance.now();function animate(now){requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;frameCount++;fpsTime+=dt;if(fpsTime>1){$('fps').textContent=Math.round(frameCount/fpsTime)+' FPS';frameCount=0;fpsTime=0}if(running){elapsed+=dt*simSpeed;const nearest=obstacles.reduce((m,o)=>Math.min(m,Math.abs(o.position.z+ego.position.z)),99);const danger=obstacles.some(o=>Math.abs(o.position.x-ego.position.x)<2.4&&o.position.z<2&&o.position.z>-13);const desired=mode==='manual'?8:danger?3:scenario==='highway'?20:10.8;velocity+=(desired-velocity)*dt*(danger?2.8:.6);const vkm=velocity*3.6;const targetX=mode==='avoid'&&danger?2.5:mode==='auto'&&danger?1.5:Math.sin(elapsed*.23)*.24;steer+=(targetX-ego.position.x)*dt*1.3;ego.position.x+=steer*dt;ego.position.z-=velocity*dt*.22;ego.rotation.y=THREE.MathUtils.clamp(-steer*.18,-.22,.22);traffic.forEach((v,i)=>{v.mesh.position.z=v.z+Math.sin(elapsed*v.speed+v.phase)*2.1;v.mesh.position.x=v.x+Math.sin(elapsed*.3+v.phase)*.25});obstacles.forEach(o=>{o.position.z+=velocity*dt*.13;if(o.position.z>14){scene.remove(o);obstacles.splice(obstacles.indexOf(o),1)}});battery=Math.max(5,battery-dt*.003);$('speed').textContent=Math.round(vkm);$('accel').textContent=(danger?-1.8:.4+Math.sin(elapsed*.7)*.15).toFixed(1);$('steer').textContent=(ego.rotation.y*57.3).toFixed(1);$('battery').textContent=Math.round(battery);$('distance').textContent=(nearest===99?18.4:Math.max(1,nearest)).toFixed(1)+' m';$('objects').textContent=String(traffic.filter(v=>v.mesh.visible).length+obstacles.length).padStart(2,'0')+' 个目标已跟踪';$('risk').textContent=danger?'HIGH · 82%':obstacles.length?'MEDIUM · 34%':'低 · 08%';$('risk').className=danger?'red':obstacles.length?'amber':'green';$('safetyPill').textContent=danger?'BRAKING':obstacles.length?'注意目标':'正常';$('safetyPill').style.background=danger?'#4b1824':obstacles.length?'#49331a':'#10392f';$('safetyPill').style.color=danger?'#ff7185':obstacles.length?'#ffca78':'#5df2b0';history.push(vkm);history.shift();drawChart();if(danger&&!obstacleAlert){log('碰撞风险 detected','障碍物进入规划轨迹，正在执行避让','alert');obstacleAlert=true}else if(!danger)obstacleAlert=false;if(focus){controls.target.lerp(new THREE.Vector3(ego.position.x,0,ego.position.z),.035);camera.position.lerp(new THREE.Vector3(ego.position.x+22,25,ego.position.z+29),.025)}}
+// 车辆运动学：前轮转向自行车模型 + Pure Pursuit 路径跟踪
+const vehicleModel={wheelbase:2.7,maxSteer:0.48,maxAccel:2.2,maxBrake:5.5,lookAheadMin:5.5,lookAheadGain:0.65};
+let yaw=0, longitudinalAccel=0, steeringAngle=0, manualInput=0;
+function wrapAngle(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a}
+function getPathTarget(x,z,lookAhead,avoidOffset=0){
+  let best=Infinity,bestPoint=curve.getPoint(0.5);
+  for(let i=0;i<=120;i++){const p=curve.getPoint(i/120);const d=(p.x-x)**2+(p.z-z)**2;if(d<best){best=d;bestPoint=p}}
+  const start=curve.getUtoTmapping(0,Math.sqrt(best));
+  let t=0,walk=0,prev=curve.getPoint(start);
+  for(let i=1;i<=120;i++){const nt=Math.min(1,start+i/120);const p=curve.getPoint(nt);walk+=p.distanceTo(prev);prev=p;if(walk>=lookAhead){t=nt;break}}
+  if(!t)t=1;
+  const target=curve.getPoint(t);target.x+=avoidOffset;return target;
+}
+function detectHazard(){
+  let nearest=99,selected=null;
+  for(const o of obstacles){const dx=o.position.x-ego.position.x,dz=ego.position.z-o.position.z;
+    if(dz>-3&&dz<22&&Math.abs(dx)<4.2){const d=Math.hypot(dx,dz);if(d<nearest){nearest=d;selected=o}}}
+  for(const v of traffic){if(!v.mesh.visible)continue;const dx=v.mesh.position.x-ego.position.x,dz=ego.position.z-v.mesh.position.z;
+    if(dz>-2&&dz<20&&Math.abs(dx)<3.2){const d=Math.hypot(dx,dz);if(d<nearest){nearest=d;selected=v.mesh}}}
+  return {distance:nearest,object:selected};
+}
+let last=performance.now();function animate(now){
+ requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;frameCount++;fpsTime+=dt;
+ if(fpsTime>1){$('fps').textContent=Math.round(frameCount/fpsTime)+' FPS';frameCount=0;fpsTime=0}
+ if(running){
+  elapsed+=dt*simSpeed;
+  const hazard=detectHazard(),danger=hazard.distance<8.5,warning=hazard.distance<15;
+  const lookAhead=vehicleModel.lookAheadMin+velocity*vehicleModel.lookAheadGain;
+  let avoidOffset=0;
+  if(hazard.object&&warning&&mode!=='manual'){
+    const leftClear=ego.position.x<1.1,rightClear=ego.position.x>-1.1;
+    avoidOffset=(leftClear?1:-1)*(mode==='avoid'?3.0:2.0);
+  }
+  const target=getPathTarget(ego.position.x,ego.position.z,lookAhead,avoidOffset);
+  const desiredHeading=Math.atan2(target.x-ego.position.x,ego.position.z-target.z);
+  const headingError=wrapAngle(desiredHeading-yaw);
+  let targetSteer=Math.atan2(2*vehicleModel.wheelbase*Math.sin(headingError),Math.max(lookAhead,1));
+  if(mode==='manual')targetSteer=manualInput*vehicleModel.maxSteer;
+  steeringAngle=THREE.MathUtils.clamp(targetSteer,-vehicleModel.maxSteer,vehicleModel.maxSteer);
+  const targetSpeed=mode==='manual'?8:(danger?0:warning?5.5:scenario==='highway'?22:11.5);
+  const accelCmd=THREE.MathUtils.clamp((targetSpeed-velocity)*1.25,-vehicleModel.maxBrake,vehicleModel.maxAccel);
+  longitudinalAccel=THREE.MathUtils.damp(longitudinalAccel,accelCmd,3.5,dt);
+  velocity=Math.max(0,velocity+longitudinalAccel*dt);
+  yaw=wrapAngle(yaw+(velocity/vehicleModel.wheelbase)*Math.tan(steeringAngle)*dt);
+  ego.position.x+=Math.sin(yaw)*velocity*dt;
+  ego.position.z-=Math.cos(yaw)*velocity*dt;
+  ego.rotation.y=yaw;
+  traffic.forEach(v=>{v.mesh.position.z=v.z+Math.sin(elapsed*v.speed+v.phase)*2.1;v.mesh.position.x=v.x+Math.sin(elapsed*.3+v.phase)*.25});
+  for(let i=obstacles.length-1;i>=0;i--){const o=obstacles[i];if(o.position.z>14){scene.remove(o);obstacles.splice(i,1)}}
+  battery=Math.max(5,battery-dt*.003);
+  $('speed').textContent=Math.round(velocity*3.6);
+  $('accel').textContent=longitudinalAccel.toFixed(1);
+  $('steer').textContent=(steeringAngle*57.3).toFixed(1);
+  $('battery').textContent=Math.round(battery);
+  $('distance').textContent=(hazard.distance===99?18.4:Math.max(0,hazard.distance)).toFixed(1)+' m';
+  $('objects').textContent=String(traffic.filter(v=>v.mesh.visible).length+obstacles.length).padStart(2,'0')+' 个目标已跟踪';
+  $('risk').textContent=danger?'高 · '+Math.round(Math.max(55,100-hazard.distance*4))+'%':warning?'中 · 34%':'低 · 08%';
+  $('risk').className=danger?'red':warning?'amber':'green';
+  $('safetyPill').textContent=danger?'紧急制动':warning?'注意目标':'正常';
+  $('safetyPill').style.background=danger?'#4b1824':warning?'#49331a':'#10392f';
+  $('safetyPill').style.color=danger?'#ff7185':warning?'#ffca78':'#5df2b0';
+  history.push(velocity*3.6);history.shift();drawChart();
+  if(danger&&!obstacleAlert){log('触发安全制动','目标距离过近，车辆模型执行减速','alert');obstacleAlert=true}
+  else if(warning&&!obstacleAlert){log('检测到前方目标','路径跟踪器正在调整目标轨迹','alert');obstacleAlert=true}
+  else if(!warning)obstacleAlert=false;
+  if(focus){controls.target.lerp(new THREE.Vector3(ego.position.x,0,ego.position.z),.035);camera.position.lerp(new THREE.Vector3(ego.position.x+22,25,ego.position.z+29),.025)}
+ }
+ controls.update();renderer.render(scene,camera)
+}
 controls.update();renderer.render(scene,camera)}
 function resize(){const w=canvas.clientWidth,h=canvas.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false)}new ResizeObserver(resize).observe(canvas);resize();drawChart();requestAnimationFrame(animate);
-window.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();$('startBtn').click()}if(mode==='manual'){if(e.key==='ArrowLeft'||e.key==='a')steer=Math.min(steer+.15,.8);if(e.key==='ArrowRight'||e.key==='d')steer=Math.max(steer-.15,-.8)}});
+window.addEventListener('keyup',e=>{if(e.key==='ArrowLeft'||e.key==='a'||e.key==='ArrowRight'||e.key==='d')manualInput=0});\nwindow.addEventListener('keydown',e=>{if(e.code==='Space'){e.preventDefault();$('startBtn').click()}if(mode==='manual'){if(e.key==='ArrowLeft'||e.key==='a')manualInput=-1;if(e.key==='ArrowRight'||e.key==='d')manualInput=1}});
 </script>
 </body></html>
