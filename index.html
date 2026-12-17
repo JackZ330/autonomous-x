@@ -59,7 +59,7 @@
  </div></section>
  <section class="section"><div class="eyebrow">环境感知与安全 <em>实时 / 02</em></div><div class="status-card">
   <div class="status-head"><b>驾驶状态</b><span class="status-pill" id="safetyPill">正常</span></div>
-  <div class="status-row"><span>最近障碍物</span><b id="distance">18.4 m</b></div><div class="status-row"><span>检测目标数</span><b id="objects">04 个目标已跟踪</b></div>
+  <div class="status-row"><span>最近障碍物</span><b id="distance">18.4 m</b></div><div class="status-row"><span>检测目标数</span><b id="objects">04 个目标已跟踪</b></div><div class="status-row"><span>全局路径规划</span><b id="plannerStatus" class="green">A* 初始化中</b></div>
   <div class="status-row"><span>碰撞风险</span><b id="risk" class="green">低 · 08%</b></div>
   <div class="status-row"><span>车道识别置信度</span><b>98.6%</b></div><div class="bar"><i id="confidenceBar"></i></div>
  </div></section>
@@ -120,7 +120,7 @@ document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>set
 document.querySelectorAll('.switch').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.layer;flags[k]=!flags[k];b.classList.toggle('on',flags[k]);({lidar:lidar,boxes:trafficGroup,path:pathGroup,lanes:laneGroup,sensor:sensorRing})[k].visible=flags[k];}));
 const trafficGroup=new THREE.Group();scene.add(trafficGroup);traffic.forEach(v=>{const g=new THREE.Group();const outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2,1.4,3.6)),new THREE.LineBasicMaterial({color:0x57e8a9,transparent:true,opacity:.7}));outline.position.copy(v.mesh.position);outline.position.y=.8;trafficGroup.add(outline)});
 $('startBtn').onclick=()=>{running=!running;$('startBtn').textContent=running?'Ⅱ 暂停':'▶ 继续';toast(running?'仿真已继续':'仿真已暂停');log(running?'仿真已继续':'仿真已暂停','已接收操作指令','safe')};
-$('resetBtn').onclick=()=>{elapsed=0;ego.position.set(0,0,0);ego.rotation.y=0;yaw=0;steeringAngle=0;longitudinalAccel=0;manualInput=0;velocity=10;obstacles.forEach(o=>scene.remove(o));obstacles.length=0;running=true;$('startBtn').textContent='Ⅱ 暂停';toast('仿真已重置');log('仿真已重置','场景状态已恢复','safe')};
+$('resetBtn').onclick=()=>{elapsed=0;planClock=0;plannedPath=[];plannerLine.geometry.dispose();plannerLine.geometry=new THREE.BufferGeometry();ego.position.set(0,0,0);ego.rotation.y=0;yaw=0;steeringAngle=0;longitudinalAccel=0;manualInput=0;velocity=10;obstacles.forEach(o=>scene.remove(o));obstacles.length=0;running=true;$('startBtn').textContent='Ⅱ 暂停';toast('仿真已重置');log('仿真已重置','场景状态已恢复','safe')};
 $('spawnBtn').onclick=spawnObstacle;$('simSpeed').oninput=e=>{simSpeed=+e.target.value;$('speedLabel').textContent=simSpeed.toFixed(1)+'×'};
 $('density').oninput=e=>{const n=+e.target.value;traffic.forEach((v,i)=>v.mesh.visible=i<n);trafficGroup.children.forEach((v,i)=>v.visible=i<n);toast('交通密度: '+n+' vehicles')};
 $('scenario').onchange=e=>{scenario=e.target.value;scene.fog.density=scenario==='night'?.019:scenario==='rain'?.024:.012;scene.background=new THREE.Color(scenario==='night'?0x030812:scenario==='rain'?0x09121b:0x07111c);key.intensity=scenario==='night'?1.05:scenario==='rain'?1.35:2.1;toast(({urban:'城市十字路口 loaded',highway:'高速公路巡航 loaded',night:'夜间低能见度 loaded',rain:'湿滑路面场景已载入'})[scenario]);log('场景已载入',e.target.options[e.target.selectedIndex].text,'safe')};
@@ -132,13 +132,12 @@ function drawChart(){const w=chart.width,h=chart.height;ctx.clearRect(0,0,w,h);c
 const vehicleModel={wheelbase:2.7,maxSteer:0.48,maxAccel:2.2,maxBrake:5.5,lookAheadMin:5.5,lookAheadGain:0.65};
 let yaw=0, longitudinalAccel=0, steeringAngle=0, manualInput=0;
 function wrapAngle(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a}
-function getPathTarget(x,z,lookAhead,avoidOffset=0){
+function getCurveTarget(x,z,lookAhead){
   let best=Infinity,start=0;
   for(let i=0;i<=120;i++){const t=i/120,p=curve.getPoint(t);const d=(p.x-x)**2+(p.z-z)**2;if(d<best){best=d;start=t}}
-  let t=0,walk=0,prev=curve.getPoint(start);
-  for(let i=1;i<=120;i++){const nt=Math.min(1,start+i/120);const p=curve.getPoint(nt);walk+=p.distanceTo(prev);prev=p;if(walk>=lookAhead){t=nt;break}}
-  if(!t)t=1;
-  const target=curve.getPoint(t);target.x+=avoidOffset;return target;
+  let t=1,walk=0,prev=curve.getPoint(start);
+  for(let i=1;i<=120;i++){const nt=Math.min(1,start+i/120),p=curve.getPoint(nt);walk+=p.distanceTo(prev);prev=p;if(walk>=lookAhead){t=nt;break}}
+  return curve.getPoint(t);
 }
 function detectHazard(){
   let nearest=99,selected=null;
@@ -148,19 +147,84 @@ function detectHazard(){
     if(dz>-2&&dz<20&&Math.abs(dx)<3.2){const d=Math.hypot(dx,dz);if(d<nearest){nearest=d;selected=v.mesh}}}
   return {distance:nearest,object:selected};
 }
+const gridSpec={minX:-8,minZ:-55,cell:1,cols:17,rows:78};
+const plannerLine=new THREE.Line(new THREE.BufferGeometry(),new THREE.LineBasicMaterial({color:0x5df2b0,transparent:true,opacity:.95}));
+pathGroup.add(plannerLine);
+let plannedPath=[],planClock=0,plannerExpansions=0;
+function gridIndex(col,row){return row*gridSpec.cols+col}
+function worldCell(x,z){return {col:THREE.MathUtils.clamp(Math.round((x-gridSpec.minX)/gridSpec.cell),0,gridSpec.cols-1),row:THREE.MathUtils.clamp(Math.round((z-gridSpec.minZ)/gridSpec.cell),0,gridSpec.rows-1)}}
+function cellWorld(col,row){return new THREE.Vector3(gridSpec.minX+col*gridSpec.cell,.16,gridSpec.minZ+row*gridSpec.cell)}
+function buildOccupancy(){
+  const blocked=new Uint8Array(gridSpec.cols*gridSpec.rows);
+  const mark=(x,z,radius)=>{for(let row=0;row<gridSpec.rows;row++)for(let col=0;col<gridSpec.cols;col++){const p=cellWorld(col,row);if(Math.hypot(p.x-x,p.z-z)<radius)blocked[gridIndex(col,row)]=1}};
+  for(const o of obstacles)mark(o.position.x,o.position.z,mode==='avoid'?2.15:1.7);
+  for(const v of traffic)if(v.mesh.visible)mark(v.mesh.position.x,v.mesh.position.z,mode==='avoid'?2.3:1.9);
+  return blocked;
+}
+function planAStar(start,goal,blocked){
+  const s=worldCell(start.x,start.z),g=worldCell(goal.x,goal.z),startId=gridIndex(s.col,s.row);
+  let goalCol=g.col,goalRow=g.row;
+  if(blocked[gridIndex(goalCol,goalRow)]){
+    let found=false;
+    for(let radius=1;radius<=6&&!found;radius++)for(let dr=-radius;dr<=radius&&!found;dr++)for(let dc=-radius;dc<=radius;dc++){
+      const c=g.col+dc,r=g.row+dr;if(c<0||c>=gridSpec.cols||r<0||r>=gridSpec.rows)continue;
+      if(!blocked[gridIndex(c,r)]){goalCol=c;goalRow=r;found=true;break}
+    }
+    if(!found)return [];
+  }
+  const goalId=gridIndex(goalCol,goalRow),total=blocked.length;
+  blocked[startId]=0;
+  const gScore=new Float32Array(total);gScore.fill(Infinity);gScore[startId]=0;
+  const came=new Int32Array(total);came.fill(-1);
+  const closed=new Uint8Array(total),open=[{id:startId,f:0}];
+  const heuristic=(c,r)=>Math.hypot(goalCol-c,goalRow-r);
+  const dirs=[[-1,0,1],[1,0,1],[0,-1,1],[0,1,1],[-1,-1,1.414],[1,-1,1.414],[-1,1,1.414],[1,1,1.414]];
+  let expansions=0;
+  while(open.length){
+    let best=0;for(let i=1;i<open.length;i++)if(open[i].f<open[best].f)best=i;
+    const current=open.splice(best,1)[0],id=current.id;
+    if(closed[id])continue;
+    if(id===goalId){plannerExpansions=expansions;const ids=[];let p=id;while(p!==-1){ids.push(p);p=came[p]}ids.reverse();return ids.map(n=>cellWorld(n%gridSpec.cols,Math.floor(n/gridSpec.cols)))}
+    closed[id]=1;expansions++;
+    const col=id%gridSpec.cols,row=Math.floor(id/gridSpec.cols);
+    for(const [dc,dr,cost] of dirs){const nc=col+dc,nr=row+dr;if(nc<0||nc>=gridSpec.cols||nr<0||nr>=gridSpec.rows)continue;
+      const ni=gridIndex(nc,nr);if(blocked[ni]||closed[ni])continue;
+      if(dc&&dr&&(blocked[gridIndex(col+dc,row)]||blocked[gridIndex(col,row+dr)]))continue;
+      const tentative=gScore[id]+cost;if(tentative>=gScore[ni])continue;
+      came[ni]=id;gScore[ni]=tentative;open.push({id:ni,f:tentative+heuristic(nc,nr)});
+    }
+  }
+  plannerExpansions=expansions;return [];
+}
+function replanPath(){
+  const goal=getCurveTarget(ego.position.x,ego.position.z,15);
+  const route=planAStar(ego.position,goal,buildOccupancy());
+  if(route.length>1){
+    plannedPath=route;
+    plannerLine.geometry.dispose();plannerLine.geometry=new THREE.BufferGeometry().setFromPoints(route);
+    $('plannerStatus').textContent='A* 已更新 · '+plannerExpansions+' 节点';
+    $('plannerStatus').style.color='#5df2b0';
+  }else{
+    plannedPath=[];$('plannerStatus').textContent='回退至参考轨迹';$('plannerStatus').style.color='#ffbd62';
+  }
+}
+function getPathTarget(x,z,lookAhead){
+  if(plannedPath.length<2)return getCurveTarget(x,z,lookAhead);
+  let nearest=0,best=Infinity;
+  for(let i=0;i<plannedPath.length;i++){const d=(plannedPath[i].x-x)**2+(plannedPath[i].z-z)**2;if(d<best){best=d;nearest=i}}
+  let walked=0,prev=new THREE.Vector3(x,0,z);
+  for(let i=nearest;i<plannedPath.length;i++){const p=plannedPath[i];walked+=prev.distanceTo(p);if(walked>=lookAhead)return p;prev=p}
+  return plannedPath[plannedPath.length-1];
+}
 let last=performance.now();function animate(now){
  requestAnimationFrame(animate);const dt=Math.min((now-last)/1000,.05);last=now;frameCount++;fpsTime+=dt;
  if(fpsTime>1){$('fps').textContent=Math.round(frameCount/fpsTime)+' FPS';frameCount=0;fpsTime=0}
  if(running){
   elapsed+=dt*simSpeed;
+  if(elapsed>=planClock){replanPath();planClock=elapsed+.55}
   const hazard=detectHazard(),danger=hazard.distance<8.5,warning=hazard.distance<15;
   const lookAhead=vehicleModel.lookAheadMin+velocity*vehicleModel.lookAheadGain;
-  let avoidOffset=0;
-  if(hazard.object&&warning&&mode!=='manual'){
-    const leftClear=ego.position.x<1.1,rightClear=ego.position.x>-1.1;
-    avoidOffset=(leftClear?1:-1)*(mode==='avoid'?3.0:2.0);
-  }
-  const target=getPathTarget(ego.position.x,ego.position.z,lookAhead,avoidOffset);
+  const target=getPathTarget(ego.position.x,ego.position.z,lookAhead);
   const desiredHeading=Math.atan2(target.x-ego.position.x,ego.position.z-target.z);
   const headingError=wrapAngle(desiredHeading-yaw);
   let targetSteer=Math.atan2(2*vehicleModel.wheelbase*Math.sin(headingError),Math.max(lookAhead,1));
