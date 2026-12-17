@@ -74,7 +74,7 @@
   <div class="metric"><label>风险暴露时间</label><strong><span id="metricRiskTime">0.0</span><small> s</small></strong><small>处于注意或危险区间</small></div>
  </div></section>
  <section class="section"><div class="eyebrow">多场景自动化测试 <em>实验 / 06</em></div>
-  <div style="display:flex;gap:7px;margin:8px 0"><button class="mini-btn" id="batchStart" style="flex:1;border-color:#287d96;color:#65eaff">▶ 开始四场景测试</button><button class="mini-btn" id="batchStop" disabled>停止</button></div>
+  <div style="display:flex;align-items:center;gap:7px;margin:8px 0"><label for="batchRounds" style="font-size:10px;color:var(--muted)">重复轮次</label><select id="batchRounds" class="mini-btn"><option value="1">1 轮</option><option value="3" selected>3 轮</option><option value="5">5 轮</option></select></div><div style="display:flex;gap:7px;margin:8px 0"><button class="mini-btn" id="batchStart" style="flex:1;border-color:#287d96;color:#65eaff">▶ 开始重复实验</button><button class="mini-btn" id="batchStop" disabled>停止</button></div>
   <div id="batchStatus" style="font:10px 'IBM Plex Mono';color:var(--muted);margin:7px 0">等待启动 · 每个场景约 8 秒</div>
   <div id="batchResults" style="font:10px 'IBM Plex Mono';color:#b9d0df;line-height:1.8">尚无实验结果</div>
   <button class="mini-btn" id="batchExport" style="width:100%;margin-top:8px" disabled>↓ 导出多场景对比报告</button>
@@ -95,7 +95,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 const $=id=>document.getElementById(id);
-let randomState=2049;
+let resetSeed=2049,randomState=2049;
 function rand(){randomState=(Math.imul(1664525,randomState)+1013904223)>>>0;return randomState/4294967296}
 const canvas=$('sim'), scene=new THREE.Scene();scene.background=new THREE.Color(0x07111c);scene.fog=new THREE.FogExp2(0x07111c,.012);
 const camera=new THREE.PerspectiveCamera(48,1,.1,450);camera.position.set(0,58,12);
@@ -149,53 +149,71 @@ document.querySelectorAll('.mode').forEach(b=>b.addEventListener('click',()=>set
 document.querySelectorAll('.switch').forEach(b=>b.addEventListener('click',()=>{const k=b.dataset.layer;flags[k]=!flags[k];b.classList.toggle('on',flags[k]);({lidar:lidar,boxes:trafficGroup,path:pathGroup,lanes:laneGroup,sensor:sensorRing})[k].visible=flags[k];}));
 const trafficGroup=new THREE.Group();scene.add(trafficGroup);traffic.forEach((v,i)=>{const outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2,1.4,3.6)),new THREE.LineBasicMaterial({color:0x57e8a9,transparent:true,opacity:.7}));outline.position.copy(v.mesh.position);outline.position.y=.8;outline.visible=i<4;v.outline=outline;v.mesh.visible=i<4;trafficGroup.add(outline)});
 $('startBtn').onclick=()=>{running=!running;$('startBtn').textContent=running?'Ⅱ 暂停':'▶ 继续';$('sceneState').textContent=running?'● 仿真运行中':'Ⅱ 仿真已暂停';$('sceneState').style.color=running?'#5df2b0':'#ffbd62';toast(running?'仿真已继续':'仿真已暂停');log(running?'仿真已继续':'仿真已暂停','已接收操作指令','safe')};
-$('resetBtn').onclick=()=>{elapsed=0;planClock=0;plannedPath=[];collisionCount=0;collisionLatched=false;routeCompleteLogged=false;lapCount=0;totalDistanceMeters=0;maxSpeedKmh=0;minTtcSeconds=Infinity;emergencyBrakeCount=0;nearMissCount=0;riskExposureSeconds=0;brakeLatched=false;nearMissLatched=false;battery=94;obstacleAlert=false;randomState=2049;const rainPos=rainGeometry.attributes.position.array;for(let i=0;i<rainPos.length;i+=3){rainPos[i]=(rand()-.5)*42;rainPos[i+1]=rand()*24+2;rainPos[i+2]=(rand()-.5)*56}rainGeometry.attributes.position.needsUpdate=true;history.fill(36);drawChart();$('collisionCount').textContent='0';$('ttc').textContent='—';$('routeProgress').textContent='0%';plannerLine.geometry.dispose();plannerLine.geometry=new THREE.BufferGeometry();ego.position.set(0,0,0);ego.rotation.y=0;yaw=0;steeringAngle=0;longitudinalAccel=0;manualInput=0;velocity=10;obstacles.forEach(o=>scene.remove(o));obstacles.length=0;running=true;$('startBtn').textContent='Ⅱ 暂停';$('sceneState').textContent='● 仿真运行中';$('sceneState').style.color='#5df2b0';toast('仿真已重置');log('仿真已重置','场景状态已恢复','safe')};
+$('resetBtn').onclick=()=>{elapsed=0;planClock=0;plannedPath=[];collisionCount=0;collisionLatched=false;routeCompleteLogged=false;lapCount=0;totalDistanceMeters=0;maxSpeedKmh=0;minTtcSeconds=Infinity;emergencyBrakeCount=0;nearMissCount=0;riskExposureSeconds=0;brakeLatched=false;nearMissLatched=false;battery=94;obstacleAlert=false;randomState=resetSeed;const rainPos=rainGeometry.attributes.position.array;for(let i=0;i<rainPos.length;i+=3){rainPos[i]=(rand()-.5)*42;rainPos[i+1]=rand()*24+2;rainPos[i+2]=(rand()-.5)*56}rainGeometry.attributes.position.needsUpdate=true;history.fill(36);drawChart();$('collisionCount').textContent='0';$('ttc').textContent='—';$('routeProgress').textContent='0%';plannerLine.geometry.dispose();plannerLine.geometry=new THREE.BufferGeometry();ego.position.set(0,0,0);ego.rotation.y=0;yaw=0;steeringAngle=0;longitudinalAccel=0;manualInput=0;velocity=10;obstacles.forEach(o=>scene.remove(o));obstacles.length=0;running=true;$('startBtn').textContent='Ⅱ 暂停';$('sceneState').textContent='● 仿真运行中';$('sceneState').style.color='#5df2b0';toast('仿真已重置');log('仿真已重置','场景状态已恢复','safe')};
 $('spawnBtn').onclick=spawnObstacle;
 function exportReport(){
-  const report={project:'AUTONOMOUS X',version:'0.5.0',exportedAt:new Date().toISOString(),scenario,mode,simulation:{elapsedSeconds:+elapsed.toFixed(2),speedMultiplier:simSpeed,vehicleSpeedKmh:+(velocity*3.6).toFixed(2),batteryPercent:+battery.toFixed(1),routeProgressPercent:Math.round(THREE.MathUtils.clamp((-ego.position.z/49)*100,0,100)),collisionEvents:collisionCount,completedLaps:lapCount,estimatedTtcMethod:'distance divided by ego speed; simplified estimate',planner:'A* on 1m occupancy grid',plannerExpandedNodes:plannerExpansions,plannedPathNodes:plannedPath.length},evaluation:{distanceMeters:+totalDistanceMeters.toFixed(2),averageSpeedKmh:elapsed>0?+(totalDistanceMeters/elapsed*3.6).toFixed(2):0,maximumSpeedKmh:+maxSpeedKmh.toFixed(2),minimumTtcSeconds:Number.isFinite(minTtcSeconds)?+minTtcSeconds.toFixed(2):null,emergencyBrakes:emergencyBrakeCount,nearMissEvents:nearMissCount,riskExposureSeconds:+riskExposureSeconds.toFixed(2)},speedHistoryKmh:history.map(v=>+v.toFixed(2)),disclaimer:'Browser-based educational simulation only; not validated for real vehicle control.'};
+  const report={project:'AUTONOMOUS X',version:'0.6.0',exportedAt:new Date().toISOString(),scenario,mode,simulation:{elapsedSeconds:+elapsed.toFixed(2),speedMultiplier:simSpeed,vehicleSpeedKmh:+(velocity*3.6).toFixed(2),batteryPercent:+battery.toFixed(1),routeProgressPercent:Math.round(THREE.MathUtils.clamp((-ego.position.z/49)*100,0,100)),collisionEvents:collisionCount,completedLaps:lapCount,estimatedTtcMethod:'distance divided by ego speed; simplified estimate',planner:'A* on 1m occupancy grid',plannerExpandedNodes:plannerExpansions,plannedPathNodes:plannedPath.length},evaluation:{distanceMeters:+totalDistanceMeters.toFixed(2),averageSpeedKmh:elapsed>0?+(totalDistanceMeters/elapsed*3.6).toFixed(2):0,maximumSpeedKmh:+maxSpeedKmh.toFixed(2),minimumTtcSeconds:Number.isFinite(minTtcSeconds)?+minTtcSeconds.toFixed(2):null,emergencyBrakes:emergencyBrakeCount,nearMissEvents:nearMissCount,riskExposureSeconds:+riskExposureSeconds.toFixed(2)},speedHistoryKmh:history.map(v=>+v.toFixed(2)),disclaimer:'Browser-based educational simulation only; not validated for real vehicle control.'};
   const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='autonomous-x-report-'+Date.now()+'.json';a.click();URL.revokeObjectURL(url);
   log('实验报告已导出','JSON 指标与速度历史已生成','safe');toast('实验报告已导出');
 }
 $('exportBtn').onclick=exportReport;
+
 function renderBatchResults(){
  const labels={urban:'城市路口',highway:'高速巡航',night:'夜间低能见度',rain:'湿滑降雨'};
  if(!batchResults.length){$('batchResults').textContent='尚无实验结果';return}
- $('batchResults').innerHTML='<div style="display:grid;grid-template-columns:1.15fr .8fr .8fr .7fr;gap:4px;padding-bottom:5px;border-bottom:1px solid var(--line);color:var(--cyan)"><span>场景</span><span>距离(m)</span><span>均速(km/h)</span><span>碰撞</span></div>'+batchResults.map(r=>'<div style="display:grid;grid-template-columns:1.15fr .8fr .8fr .7fr;gap:4px"><span>'+labels[r.scenario]+'</span><span>'+r.distanceMeters.toFixed(1)+'</span><span>'+r.averageSpeedKmh.toFixed(1)+'</span><span>'+r.collisions+'</span></div>').join('');
+ const groups=['urban','highway','night','rain'].map(name=>{const rows=batchResults.filter(r=>r.scenario===name);if(!rows.length)return null;const avg=key=>rows.reduce((a,r)=>a+(r[key]??0),0)/rows.length;return {name,label:labels[name],runs:rows.length,distance:avg('distanceMeters'),speed:avg('averageSpeedKmh'),collisions:avg('collisions'),brakes:avg('emergencyBrakes'),ttc:rows.map(r=>r.minimumTtcSeconds).filter(v=>v!==null).reduce((a,v)=>Math.min(a,v),Infinity)}}).filter(Boolean);
+ const header='<div style="display:grid;grid-template-columns:1.15fr .7fr .8fr .6fr;gap:4px;padding-bottom:5px;border-bottom:1px solid var(--line);color:var(--cyan)"><span>场景 / 轮数</span><span>均距(m)</span><span>均速(km/h)</span><span>碰撞均值</span></div>';
+ $('batchResults').innerHTML=header+groups.map(r=>'<div style="display:grid;grid-template-columns:1.15fr .7fr .8fr .6fr;gap:4px;padding:3px 0"><span>'+r.label+' ×'+r.runs+'</span><span>'+r.distance.toFixed(1)+'</span><span>'+r.speed.toFixed(1)+'</span><span>'+r.collisions.toFixed(2)+'</span></div>').join('')+'<div style="color:var(--muted);margin-top:5px">已完成 '+batchResults.length+' 组 · 每组为独立重复实验</div>';
 }
-function captureBatchResult(name){
- return {scenario:name,elapsedSeconds:+elapsed.toFixed(2),distanceMeters:+totalDistanceMeters.toFixed(2),averageSpeedKmh:elapsed>0?+(totalDistanceMeters/elapsed*3.6).toFixed(2):0,maximumSpeedKmh:+maxSpeedKmh.toFixed(2),minimumTtcSeconds:Number.isFinite(minTtcSeconds)?+minTtcSeconds.toFixed(2):null,collisions:collisionCount,emergencyBrakes:emergencyBrakeCount,nearMissEvents:nearMissCount,riskExposureSeconds:+riskExposureSeconds.toFixed(2),completedLaps:lapCount};
+function captureBatchResult(name,round,seed){
+ return {scenario:name,round,seed,elapsedSeconds:+elapsed.toFixed(2),distanceMeters:+totalDistanceMeters.toFixed(2),averageSpeedKmh:elapsed>0?+(totalDistanceMeters/elapsed*3.6).toFixed(2):0,maximumSpeedKmh:+maxSpeedKmh.toFixed(2),minimumTtcSeconds:Number.isFinite(minTtcSeconds)?+minTtcSeconds.toFixed(2):null,collisions:collisionCount,emergencyBrakes:emergencyBrakeCount,nearMissEvents:nearMissCount,riskExposureSeconds:+riskExposureSeconds.toFixed(2),completedLaps:lapCount};
+}
+async function waitForSimDuration(seconds,token){
+ const startElapsed=elapsed;
+ while(token===batchToken&&elapsed-startElapsed<seconds)await new Promise(resolve=>setTimeout(resolve,100));
+ return token===batchToken;
 }
 async function runBatchSuite(){
  if(batchRunning)return;
- batchRunning=true;const token=++batchToken;const previousSpeed=simSpeed;
+ batchRunning=true;const token=++batchToken,previousSpeed=simSpeed,previousScenario=scenario,previousMode=mode,previousRunning=running;
+ const rounds=Number($('batchRounds').value)||1,baseSeed=20261217,duration=16;
  const cases=[['urban','城市十字路口'],['highway','高速公路巡航'],['night','夜间低能见度'],['rain','湿滑路面 / 降雨']];
- batchResults=[];renderBatchResults();$('batchStart').disabled=true;$('batchStop').disabled=false;$('batchExport').disabled=true;
+ batchResults=[];renderBatchResults();$('batchStart').disabled=true;$('batchRounds').disabled=true;$('batchStop').disabled=false;$('batchExport').disabled=true;
  simSpeed=2;$('simSpeed').value='2';$('speedLabel').textContent='2.0×';setMode('auto');
- for(let i=0;i<cases.length;i++){
+ let total=rounds*cases.length,completed=0;
+ for(let round=1;round<=rounds;round++){
+  for(let i=0;i<cases.length;i++){
+   if(token!==batchToken)break;
+   const [name,label]=cases[i],seed=baseSeed+round*100+ i;
+   $('scenario').value=name;$('scenario').dispatchEvent(new Event('change'));
+   resetSeed=seed;$('resetBtn').click();
+   $('batchStatus').textContent='第 '+round+'/'+rounds+' 轮 · '+label+' · '+(completed+1)+'/'+total+' · 固定种子 '+seed;
+   const ok=await waitForSimDuration(duration,token);
+   if(!ok)break;
+   batchResults.push(captureBatchResult(name,round,seed));completed++;renderBatchResults();
+   $('batchStatus').textContent='已完成 '+completed+'/'+total+' 组 · '+label;
+  }
   if(token!==batchToken)break;
-  const [name,label]=cases[i];$('scenario').value=name;$('scenario').dispatchEvent(new Event('change'));
-  $('resetBtn').click();$('batchStatus').textContent='正在测试 '+(i+1)+'/4 · '+label+' · 2.0×';
-  await new Promise(resolve=>setTimeout(resolve,8000));
-  if(token!==batchToken)break;
-  batchResults.push(captureBatchResult(name));renderBatchResults();
-  $('batchStatus').textContent='已完成 '+(i+1)+'/4 · '+label;
  }
- if(token===batchToken&&batchResults.length===4){
+ if(token===batchToken&&batchResults.length===total){
   running=false;$('startBtn').textContent='▶ 继续';$('sceneState').textContent='Ⅱ 自动测试完成';$('sceneState').style.color='#5df2b0';
-  $('batchStatus').textContent='四场景测试完成 · 可导出对比报告';$('batchExport').disabled=false;
-  log('多场景测试完成','四组场景数据已汇总','safe');toast('四场景自动化测试完成');
- }else if(token===batchToken){$('batchStatus').textContent='测试已停止 · 已保留 '+batchResults.length+' 组结果';$('batchExport').disabled=batchResults.length===0}
+  $('batchStatus').textContent=rounds+' 轮 × 4 场景测试完成 · 共 '+total+' 组';$('batchExport').disabled=false;
+  log('重复实验完成','已完成 '+total+' 组固定种子测试','safe');toast('多轮场景实验完成');
+ }else if(token===batchToken){$('batchStatus').textContent='实验已停止 · 保留 '+batchResults.length+' 组结果';$('batchExport').disabled=batchResults.length===0}
  simSpeed=previousSpeed;$('simSpeed').value=String(previousSpeed);$('speedLabel').textContent=previousSpeed.toFixed(1)+'×';
- batchRunning=false;$('batchStart').disabled=false;$('batchStop').disabled=true;
+ $('scenario').value=previousScenario;$('scenario').dispatchEvent(new Event('change'));resetSeed=2049;
+ if(previousRunning&&token===batchToken){running=true;$('startBtn').textContent='Ⅱ 暂停';$('sceneState').textContent='● 仿真运行中'}
+ if(previousMode!=='auto')setMode(previousMode);
+ batchRunning=false;$('batchStart').disabled=false;$('batchRounds').disabled=false;$('batchStop').disabled=true;
 }
 $('batchStart').onclick=runBatchSuite;
 $('batchStop').onclick=()=>{if(!batchRunning)return;batchToken++;running=false;$('startBtn').textContent='▶ 继续';$('sceneState').textContent='Ⅱ 测试已停止';$('batchStatus').textContent='正在停止测试…';};
 $('batchExport').onclick=()=>{
- const report={project:'AUTONOMOUS X',version:'0.5.0',suite:'four-scenario-comparison',exportedAt:new Date().toISOString(),testProtocol:{scenarios:['urban','highway','night','rain'],speedMultiplier:2,wallClockSecondsPerScenario:8,mode:'auto'},results:batchResults,disclaimer:'Educational browser simulation; simplified models and metrics, not real-world safety validation.'};
- const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='autonomous-x-multiscenario-'+Date.now()+'.json';a.click();URL.revokeObjectURL(url);toast('多场景对比报告已导出');
+ const groups=['urban','highway','night','rain'].map(scenario=>{const rows=batchResults.filter(r=>r.scenario===scenario);if(!rows.length)return null;const mean=key=>rows.reduce((a,r)=>a+(r[key]??0),0)/rows.length;return {scenario,runs:rows.length,meanDistanceMeters:+mean('distanceMeters').toFixed(2),meanSpeedKmh:+mean('averageSpeedKmh').toFixed(2),meanCollisions:+mean('collisions').toFixed(3),meanEmergencyBrakes:+mean('emergencyBrakes').toFixed(3),minimumObservedTtcSeconds:rows.map(r=>r.minimumTtcSeconds).filter(v=>v!==null).reduce((a,v)=>Math.min(a,v),Infinity)}});
+ const report={project:'AUTONOMOUS X',version:'0.6.0',suite:'repeated-four-scenario-comparison',exportedAt:new Date().toISOString(),testProtocol:{scenarios:['urban','highway','night','rain'],repetitions:Number($('batchRounds').value)||null,simulationSecondsPerRun:16,speedMultiplier:2,seedScheme:'20261217 + round*100 + scenarioIndex',mode:'auto'},summary:groups,results:batchResults,disclaimer:'Educational browser simulation. Fixed PRNG seed improves repeatability but this simplified model is not a validated scientific benchmark or real-world safety assessment.'};
+ const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='autonomous-x-v06-experiment-'+Date.now()+'.json';a.click();URL.revokeObjectURL(url);toast('多轮实验报告已导出');
 };
-
 $('simSpeed').oninput=e=>{simSpeed=+e.target.value;$('speedLabel').textContent=simSpeed.toFixed(1)+'×'};
 $('density').oninput=e=>{const n=+e.target.value;traffic.forEach((v,i)=>v.mesh.visible=i<n);trafficGroup.children.forEach((v,i)=>v.visible=i<n);toast('交通密度: '+n+' vehicles')};
 function applyScenario(){
