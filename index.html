@@ -133,9 +133,8 @@ const vehicleModel={wheelbase:2.7,maxSteer:0.48,maxAccel:2.2,maxBrake:5.5,lookAh
 let yaw=0, longitudinalAccel=0, steeringAngle=0, manualInput=0;
 function wrapAngle(a){while(a>Math.PI)a-=Math.PI*2;while(a<-Math.PI)a+=Math.PI*2;return a}
 function getPathTarget(x,z,lookAhead,avoidOffset=0){
-  let best=Infinity,bestPoint=curve.getPoint(0.5);
-  for(let i=0;i<=120;i++){const p=curve.getPoint(i/120);const d=(p.x-x)**2+(p.z-z)**2;if(d<best){best=d;bestPoint=p}}
-  const start=curve.getUtoTmapping(0,Math.sqrt(best));
+  let best=Infinity,start=0;
+  for(let i=0;i<=120;i++){const t=i/120,p=curve.getPoint(t);const d=(p.x-x)**2+(p.z-z)**2;if(d<best){best=d;start=t}}
   let t=0,walk=0,prev=curve.getPoint(start);
   for(let i=1;i<=120;i++){const nt=Math.min(1,start+i/120);const p=curve.getPoint(nt);walk+=p.distanceTo(prev);prev=p;if(walk>=lookAhead){t=nt;break}}
   if(!t)t=1;
