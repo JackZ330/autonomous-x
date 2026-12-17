@@ -131,7 +131,15 @@ $('startBtn').onclick=()=>{running=!running;$('startBtn').textContent=running?'�
 $('resetBtn').onclick=()=>{elapsed=0;planClock=0;plannedPath=[];collisionCount=0;collisionLatched=false;$('collisionCount').textContent='0';$('ttc').textContent='—';$('routeProgress').textContent='0%';plannerLine.geometry.dispose();plannerLine.geometry=new THREE.BufferGeometry();ego.position.set(0,0,0);ego.rotation.y=0;yaw=0;steeringAngle=0;longitudinalAccel=0;manualInput=0;velocity=10;obstacles.forEach(o=>scene.remove(o));obstacles.length=0;running=true;$('startBtn').textContent='Ⅱ 暂停';$('sceneState').textContent='● 仿真运行中';$('sceneState').style.color='#5df2b0';toast('仿真已重置');log('仿真已重置','场景状态已恢复','safe')};
 $('spawnBtn').onclick=spawnObstacle;$('simSpeed').oninput=e=>{simSpeed=+e.target.value;$('speedLabel').textContent=simSpeed.toFixed(1)+'×'};
 $('density').oninput=e=>{const n=+e.target.value;traffic.forEach((v,i)=>v.mesh.visible=i<n);trafficGroup.children.forEach((v,i)=>v.visible=i<n);toast('交通密度: '+n+' vehicles')};
-$('scenario').onchange=e=>{scenario=e.target.value;scene.fog.density=scenario==='night'?.019:scenario==='rain'?.024:.012;scene.background=new THREE.Color(scenario==='night'?0x030812:scenario==='rain'?0x09121b:0x07111c);key.intensity=scenario==='night'?1.05:scenario==='rain'?1.35:2.1;toast(({urban:'城市十字路口 loaded',highway:'高速公路巡航 loaded',night:'夜间低能见度 loaded',rain:'湿滑路面场景已载入'})[scenario]);log('场景已载入',e.target.options[e.target.selectedIndex].text,'safe')};
+function applyScenario(){
+  const highway=scenario==='highway',night=scenario==='night',rain=scenario==='rain';
+  road.scale.x=highway?1.5:1;cross.visible=!highway;crosswalk.visible=!highway;city.visible=!highway;
+  laneGroup.scale.x=highway?1.3:1;highwayGroup.visible=highway;rainGroup.visible=rain;
+  asphalt.roughness=rain?.22:.58;scene.fog.density=night?.019:rain?.021:.012;
+  scene.background=new THREE.Color(night?0x030812:rain?0x09121b:0x07111c);
+  key.intensity=night?1.05:rain?1.35:2.1;
+}
+$('scenario').onchange=e=>{scenario=e.target.value;applyScenario();toast(({urban:'城市路口场景已载入',highway:'高速巡航场景已载入',night:'夜间低能见度场景已载入',rain:'湿滑路面与降雨场景已载入'})[scenario]);log('场景已载入',e.target.options[e.target.selectedIndex].text,'safe')};
 $('cameraBtn').onclick=()=>{camera.position.set(22,25,29);controls.target.set(0,0,0);focus=false;toast('已恢复环绕视角')};$('focusBtn').onclick=()=>{focus=true;toast('摄像机正在跟随本车')};
 $('menuBtn').onclick=()=>$('leftPanel').classList.toggle('open');$('dataBtn').onclick=()=>$('rightPanel').classList.toggle('open');
 const chart=$('chart'),ctx=chart.getContext('2d'),history=Array(70).fill(36);
