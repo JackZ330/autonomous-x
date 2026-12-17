@@ -40,7 +40,7 @@
   <div class="control"><span>传感器探测范围</span><button class="switch on" data-layer="sensor" aria-label="Toggle sensor"></button></div>
  </section>
  <section class="section"><div class="eyebrow">仿真控制 <em>04 / 运行</em></div><div class="actionbar"><button class="action primary" id="startBtn">Ⅱ 暂停</button><button class="action" id="resetBtn">↺ 重置</button></div>
- <div class="control"><span>生成障碍物</span><button class="mini-btn" id="spawnBtn">＋ 添加障碍物</button></div>
+ <div class="control"><span>生成障碍物</span><button class="mini-btn" id="spawnBtn">＋ 添加障碍物</button></div><div class="control"><span>实验数据</span><button class="mini-btn" id="exportBtn">↓ 导出 JSON 报告</button></div>
  </section>
 </aside>
 <section class="scene-wrap">
@@ -131,7 +131,15 @@ document.querySelectorAll('.switch').forEach(b=>b.addEventListener('click',()=>{
 const trafficGroup=new THREE.Group();scene.add(trafficGroup);traffic.forEach(v=>{const g=new THREE.Group();const outline=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2,1.4,3.6)),new THREE.LineBasicMaterial({color:0x57e8a9,transparent:true,opacity:.7}));outline.position.copy(v.mesh.position);outline.position.y=.8;trafficGroup.add(outline)});
 $('startBtn').onclick=()=>{running=!running;$('startBtn').textContent=running?'Ⅱ 暂停':'▶ 继续';$('sceneState').textContent=running?'● 仿真运行中':'Ⅱ 仿真已暂停';$('sceneState').style.color=running?'#5df2b0':'#ffbd62';toast(running?'仿真已继续':'仿真已暂停');log(running?'仿真已继续':'仿真已暂停','已接收操作指令','safe')};
 $('resetBtn').onclick=()=>{elapsed=0;planClock=0;plannedPath=[];collisionCount=0;collisionLatched=false;routeCompleteLogged=false;battery=94;obstacleAlert=false;randomState=2049;$('collisionCount').textContent='0';$('ttc').textContent='—';$('routeProgress').textContent='0%';plannerLine.geometry.dispose();plannerLine.geometry=new THREE.BufferGeometry();ego.position.set(0,0,0);ego.rotation.y=0;yaw=0;steeringAngle=0;longitudinalAccel=0;manualInput=0;velocity=10;obstacles.forEach(o=>scene.remove(o));obstacles.length=0;running=true;$('startBtn').textContent='Ⅱ 暂停';$('sceneState').textContent='● 仿真运行中';$('sceneState').style.color='#5df2b0';toast('仿真已重置');log('仿真已重置','场景状态已恢复','safe')};
-$('spawnBtn').onclick=spawnObstacle;$('simSpeed').oninput=e=>{simSpeed=+e.target.value;$('speedLabel').textContent=simSpeed.toFixed(1)+'×'};
+$('spawnBtn').onclick=spawnObstacle;
+function exportReport(){
+  const report={project:'AUTONOMOUS X',version:'0.2.0',exportedAt:new Date().toISOString(),scenario,mode,simulation:{elapsedSeconds:+elapsed.toFixed(2),speedMultiplier:simSpeed,vehicleSpeedKmh:+(velocity*3.6).toFixed(2),batteryPercent:+battery.toFixed(1),routeProgressPercent:Math.round(THREE.MathUtils.clamp((-ego.position.z/49)*100,0,100)),collisionEvents:collisionCount,estimatedTtcMethod:'distance divided by ego speed; simplified estimate',planner:'A* on 1m occupancy grid',plannerExpandedNodes:plannerExpansions,plannedPathNodes:plannedPath.length},speedHistoryKmh:history.map(v=>+v.toFixed(2)),disclaimer:'Browser-based educational simulation only; not validated for real vehicle control.'};
+  const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='autonomous-x-report-'+Date.now()+'.json';a.click();URL.revokeObjectURL(url);
+  log('实验报告已导出','JSON 指标与速度历史已生成','safe');toast('实验报告已导出');
+}
+$('exportBtn').onclick=exportReport;
+$('simSpeed').oninput=e=>{simSpeed=+e.target.value;$('speedLabel').textContent=simSpeed.toFixed(1)+'×'};
 $('density').oninput=e=>{const n=+e.target.value;traffic.forEach((v,i)=>v.mesh.visible=i<n);trafficGroup.children.forEach((v,i)=>v.visible=i<n);toast('交通密度: '+n+' vehicles')};
 function applyScenario(){
   const highway=scenario==='highway',night=scenario==='night',rain=scenario==='rain';
