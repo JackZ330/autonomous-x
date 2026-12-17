@@ -18,7 +18,7 @@
 <div class="app">
 <header class="topbar">
  <div class="brand"><div class="brandmark">AX</div><div><div class="brandname">AUTONOMOUS <span>X</span></div><div class="subbrand">智能驾驶仿真与决策平台</div></div></div>
- <div class="top-right"><div class="live"><i class="dot"></i> 系统运行中</div><div class="topstat hide-mid">版本 <b>0.2.0 / 研究演示版</b></div><div class="topstat">仿真编号 <b>AX-2049</b></div></div>
+ <div class="top-right"><div class="live"><i class="dot"></i> 系统运行中</div><div class="topstat hide-mid">版本 <b>0.3.0 / 研究演示版</b></div><div class="topstat">仿真编号 <b>AX-2049</b></div></div>
 </header>
 <main class="main">
 <aside class="left" id="leftPanel">
@@ -137,7 +137,7 @@ $('startBtn').onclick=()=>{running=!running;$('startBtn').textContent=running?'�
 $('resetBtn').onclick=()=>{elapsed=0;planClock=0;plannedPath=[];collisionCount=0;collisionLatched=false;routeCompleteLogged=false;lapCount=0;battery=94;obstacleAlert=false;randomState=2049;const rainPos=rainGeometry.attributes.position.array;for(let i=0;i<rainPos.length;i+=3){rainPos[i]=(rand()-.5)*42;rainPos[i+1]=rand()*24+2;rainPos[i+2]=(rand()-.5)*56}rainGeometry.attributes.position.needsUpdate=true;history.fill(36);drawChart();$('collisionCount').textContent='0';$('ttc').textContent='—';$('routeProgress').textContent='0%';plannerLine.geometry.dispose();plannerLine.geometry=new THREE.BufferGeometry();ego.position.set(0,0,0);ego.rotation.y=0;yaw=0;steeringAngle=0;longitudinalAccel=0;manualInput=0;velocity=10;obstacles.forEach(o=>scene.remove(o));obstacles.length=0;running=true;$('startBtn').textContent='Ⅱ 暂停';$('sceneState').textContent='● 仿真运行中';$('sceneState').style.color='#5df2b0';toast('仿真已重置');log('仿真已重置','场景状态已恢复','safe')};
 $('spawnBtn').onclick=spawnObstacle;
 function exportReport(){
-  const report={project:'AUTONOMOUS X',version:'0.2.0',exportedAt:new Date().toISOString(),scenario,mode,simulation:{elapsedSeconds:+elapsed.toFixed(2),speedMultiplier:simSpeed,vehicleSpeedKmh:+(velocity*3.6).toFixed(2),batteryPercent:+battery.toFixed(1),routeProgressPercent:Math.round(THREE.MathUtils.clamp((-ego.position.z/49)*100,0,100)),collisionEvents:collisionCount,completedLaps:lapCount,estimatedTtcMethod:'distance divided by ego speed; simplified estimate',planner:'A* on 1m occupancy grid',plannerExpandedNodes:plannerExpansions,plannedPathNodes:plannedPath.length},speedHistoryKmh:history.map(v=>+v.toFixed(2)),disclaimer:'Browser-based educational simulation only; not validated for real vehicle control.'};
+  const report={project:'AUTONOMOUS X',version:'0.3.0',exportedAt:new Date().toISOString(),scenario,mode,simulation:{elapsedSeconds:+elapsed.toFixed(2),speedMultiplier:simSpeed,vehicleSpeedKmh:+(velocity*3.6).toFixed(2),batteryPercent:+battery.toFixed(1),routeProgressPercent:Math.round(THREE.MathUtils.clamp((-ego.position.z/49)*100,0,100)),collisionEvents:collisionCount,completedLaps:lapCount,estimatedTtcMethod:'distance divided by ego speed; simplified estimate',planner:'A* on 1m occupancy grid',plannerExpandedNodes:plannerExpansions,plannedPathNodes:plannedPath.length},speedHistoryKmh:history.map(v=>+v.toFixed(2)),disclaimer:'Browser-based educational simulation only; not validated for real vehicle control.'};
   const blob=new Blob([JSON.stringify(report,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='autonomous-x-report-'+Date.now()+'.json';a.click();URL.revokeObjectURL(url);
   log('实验报告已导出','JSON 指标与速度历史已生成','safe');toast('实验报告已导出');
