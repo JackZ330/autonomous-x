@@ -6,6 +6,11 @@
 
 AUTONOMOUS X 使用 Three.js 与原生 HTML / CSS / JavaScript 构建。项目以三维道路场景为载体，将车辆运动学、路径跟踪、占据栅格、A* 路径搜索、风险响应和实验数据导出整合到一个可交互的仿真界面中。
 
+## 部署
+
+- 生产部署由 Vercel 管理，目标分支为 `main`。
+- GitHub 推送是否触发生产部署，以 Vercel 部署记录中的 Git 提交 SHA 和 Production 状态为准。
+
 ## 在线体验
 
 - **生产环境：** https://autonomous-x-jackz330.vercel.app
